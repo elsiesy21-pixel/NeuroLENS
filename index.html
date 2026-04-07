@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>NeuroLENS</title>
+
+<style>
+:root {
+  --bg: #0f172a;
+  --glass: rgba(30, 41, 59, 0.6);
+  --accent: #1e293b;
+  --text: #e2e8f0;
+  --muted: #94a3b8;
+  --green: #22c55e;
+  --yellow: #eab308;
+  --red: #ef4444;
+}
+
+* {
+  box-sizing: border-box;
+  font-family: Inter, system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+  background: linear-gradient(135deg, #020617, #0f172a);
+  color: var(--text);
+}
+
+/* Container */
+.app {
+  max-width: 900px;
+  margin: 40px auto;
+  padding: 24px;
+  background: var(--glass);
+  backdrop-filter: blur(16px);
+  border-radius: 20px;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+}
+
+/* Header */
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.title {
+  font-size: 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.settings-btn {
+  cursor: pointer;
+  opacity: 0.7;
+}
+
+/* Textarea */
+textarea {
+  width: 100%;
+  height: 160px;
+  margin-top: 20px;
+  padding: 14px;
+  border-radius: 12px;
+  border: none;
+  background: #020617;
+  color: var(--text);
+  resize: none;
+}
+
+/* Button */
+button {
+  margin-top: 16px;
+  padding: 12px 18px;
+  border-radius: 10px;
+  border: none;
+  background: var(--accent);
+  color: white;
+  cursor: pointer;
+}
+
+button:hover {
+  opacity: 0.85;
+}
+
+/* Loading */
+.loading {
+  margin-top: 16px;
+  display: none;
+}
+
+/* Dashboard */
+.dashboard {
+  margin-top: 24px;
+  display: none;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+.card {
+  background: #020617;
+  padding: 16px;
+  border-radius: 14px;
+}
+
+/* Valence bar */
+.bar {
+  height: 10px;
+  border-radius: 5px;
+  margin-top: 10px;
+  background: linear-gradient(to right, red, yellow, green);
+}
+
+/* Footer */
+.footer {
+  margin-top: 20px;
+  padding: 14px;
+  background: #020617;
+  border-radius: 12px;
+}
+
+/* Modal */
+.modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: none;
+  background: rgba(0,0,0,0.7);
+  justify-content: center;
+  align-items: center;
+}
+
+.modal-content {
+  background: #020617;
+  padding: 20px;
+  border-radius: 14px;
+  width: 300px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="app">
+  <div class="header">
+    <div class="title">🧠 NeuroLENS</div>
+    <div class="settings-btn" onclick="openModal()">⚙️</div>
+  </div>
+
+  <textarea id="input" placeholder="Daily Brain Dump..."></textarea>
+  <button onclick="analyze()">Decode</button>
+
+  <div class="loading" id="loading">
+    Analyzing Neural Patterns...
+  </div>
+
+  <div class="dashboard" id="dashboard">
+    <div class="card">
+      <h3>The Vibe</h3>
+      <p id="score"></p>
+      <div class="bar"></div>
+    </div>
+
+    <div class="card">
+      <h3>The Biology</h3>
+      <p id="biology"></p>
+    </div>
+
+    <div class="card">
+      <h3>The Patterns</h3>
+      <p id="patterns"></p>
+    </div>
+  </div>
+
+  <div class="footer" id="somatic"></div>
+</div>
+
+<!-- Modal -->
+<div class="modal" id="modal">
+  <div class="modal-content">
+    <h3>API Key</h3>
+    <input id="apiKey" type="password" placeholder="Paste API Key"/>
+    <button onclick="saveKey()">Save</button>
+  </div>
+</div>
+
+<script>
+let apiKey = localStorage.getItem("openai_api_key") || "";
+
+function openModal() {
+  document.getElementById("modal").style.display = "flex";
+}
+
+function saveKey() {
+  apiKey = document.getElementById("apiKey").value;
+  localStorage.setItem("openai_api_key", apiKey);
+  document.getElementById("modal").style.display = "none";
+}
+
+async function analyze() {
+  const input = document.getElementById("input").value;
+
+  if (!apiKey) {
+    alert("Please add your API key first.");
+    return;
+  }
+
+  document.getElementById("loading").style.display = "block";
+  document.getElementById("dashboard").style.display = "none";
+
+  try {
+    const response = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + apiKey
+      },
+      body: JSON.stringify({
+        model: "gpt-4o",
+        messages: [
+          {
+            role: "system",
+            content: "You are a Neuro-Linguistic analyst. Analyze the user's journal entry. Provide ONLY JSON with: valence_score (-1 to 1), primary_distortion, brain_state_summary, somatic_tip."
+          },
+          {
+            role: "user",
+            content: input
+          }
+        ]
+      })
+    });
+
+    const data = await response.json();
+    const text = data.choices[0].message.content;
+    const result = JSON.parse(text);
+
+    // Populate UI
+    document.getElementById("score").innerText =
+      "Sentiment: " + result.valence_score;
+
+    document.getElementById("biology").innerText =
+      result.brain_state_summary;
+
+    document.getElementById("patterns").innerText =
+      result.primary_distortion;
+
+    document.getElementById("somatic").innerText =
+      "Somatic Recommendation: " + result.somatic_tip;
+
+    document.getElementById("dashboard").style.display = "grid";
+
+  } catch (err) {
+    alert("Error analyzing input.");
+    console.error(err);
+  }
+
+  document.getElementById("loading").style.display = "none";
+}
+</script>
+
+</body>
+</html>
